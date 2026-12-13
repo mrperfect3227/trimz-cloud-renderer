@@ -1,0 +1,11 @@
+.env
+*.mp4
+*.mkv
+*.wav
+*.mp3
+*.zip
+__pycache__/
+*.pyc
+work_dir/
+job_dir/
+out_dir/
