@@ -1,0 +1,54 @@
+name: Render Trimz Compilation
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Unique render run ID
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install FFmpeg and Fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-liberation fontconfig > /dev/null
+          sudo fc-cache -f
+
+      - name: Install Python Dependencies (CPU)
+        run: |
+          pip install --quiet --upgrade pip
+          pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet demucs faster-whisper numpy scipy
+
+      - name: Download Job Bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p job_dir work_dir out_dir
+          gh release download "run-${{ inputs.run_id }}" -p "job_bundle.zip" -D /tmp
+          unzip -q /tmp/job_bundle.zip -d job_dir
+          rm -f /tmp/job_bundle.zip
+
+      - name: Run 22-Layer Trimz Worker
+        run: |
+          python trimz_github_worker.py --job-dir job_dir --work-dir work_dir --out-dir out_dir
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: render-output-${{ inputs.run_id }}
+          path: out_dir/
+          retention-days: 1
