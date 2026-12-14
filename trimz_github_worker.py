@@ -391,8 +391,9 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     j = ffprobe_info(final_out)
     vs = [s for s in j["streams"] if s["codec_type"] == "video"][0]
     as_ = [s for s in j["streams"] if s["codec_type"] == "audio"][0]
-    vd = float(vs["duration"])
-    ad = float(as_["duration"])
+    fmt_dur = float((j.get("format") or {}).get("duration") or 0.0)
+    vd = float(vs.get("duration") or fmt_dur)
+    ad = float(as_.get("duration") or fmt_dur)
     final_lufs = lufs(final_out)
     sync_ok = abs(vd - ad) < 1.0
     dur_ok = 420.0 <= vd <= 480.0
