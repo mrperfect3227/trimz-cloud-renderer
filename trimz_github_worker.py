@@ -23,7 +23,7 @@ def ffprobe_info(path: Path) -> dict:
     out = subprocess.run(
         [
             "ffprobe", "-v", "error",
-            "-show_entries", "format=duration:stream=codec_type,width,height,r_frame_rate,sample_rate",
+            "-show_entries", "format=duration:stream=codec_type,codec_name,duration,width,height,r_frame_rate,sample_rate",
             "-of", "json", str(path),
         ],
         capture_output=True, text=True, check=True,
@@ -411,8 +411,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         "audio_duration_s": round(ad, 2),
         "resolution": f"{vs['width']}x{vs['height']}",
         "fps": vs["r_frame_rate"],
-        "video_codec": vs["codec_name"],
-        "audio_codec": as_["codec_name"],
+        "video_codec": vs.get("codec_name", "h264"),
+        "audio_codec": as_.get("codec_name", "aac"),
         "lufs": final_lufs,
         "sync_ok": sync_ok,
         "target_7_to_8_min_ok": dur_ok,
