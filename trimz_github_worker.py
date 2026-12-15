@@ -251,7 +251,7 @@ def run_worker(job_dir: Path, work_dir: Path, out_dir: Path) -> None:
     bgm_lufs = lufs(bgm_file) if bgm_file else None
     if voice_lufs and bgm_lufs:
         target = voice_lufs + 20 * math.log10(bgm_ratio)
-        bgm_gain = round(10 ** ((target + 6.02 - bgm_lufs) / 20), 4)
+        bgm_gain = round(10 ** ((target - bgm_lufs) / 20), 4)
         log(f"[bgm] voice={voice_lufs:.2f} LUFS | bgm={bgm_lufs:.2f} LUFS -> gain={bgm_gain} ({int(bgm_ratio*100)}% ratio)")
     else:
         bgm_gain = 0.20
