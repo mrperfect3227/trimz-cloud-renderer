@@ -78,7 +78,7 @@ def run_worker(job_dir: Path, work_dir: Path, out_dir: Path) -> None:
     ep_start = int(meta["ep_start"])
     ep_end = int(meta["ep_end"])
     speed = float(meta.get("speed", 1.04))
-    bgm_ratio = float(meta.get("bgm_ratio", 0.25))
+    bgm_ratio = float(meta.get("bgm_ratio", 0.20))
 
     log(f"=== Trimz 22-Layer GitHub Worker: {series_title} Part {part_num} (Ep {ep_start}-{ep_end}) ===")
 
@@ -396,7 +396,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     ad = float(as_.get("duration") or fmt_dur)
     final_lufs = lufs(final_out)
     sync_ok = abs(vd - ad) < 1.0
-    dur_ok = 420.0 <= vd <= 480.0
+    dur_ok = 480.0 <= vd <= 720.0
 
     report = {
         "series": series_title,
@@ -416,6 +416,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         "lufs": final_lufs,
         "sync_ok": sync_ok,
         "target_7_to_8_min_ok": dur_ok,
+        "target_8_to_12_min_ok": dur_ok,
         "muted_song_regions": mute,
         "bgm_ratio": bgm_ratio,
         "bgm_gain": bgm_gain,
@@ -424,7 +425,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     (out_dir / "qa_report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     log(f"[qa] {json.dumps(report)}")
     assert sync_ok, f"A/V sync mismatch: {vd} vs {ad}"
-    assert dur_ok, f"Duration outside 420-480 seconds: {vd}"
+    assert dur_ok, f"Duration outside 480-720 seconds: {vd}"
 
     sample_times = [12, int(vd * 0.5), int(vd - 15)]
     if events and segs:
