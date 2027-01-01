@@ -100,6 +100,44 @@ def run_worker(job_dir: Path, work_dir: Path, out_dir: Path) -> None:
                 bgm_file = p
 
     ep_files.sort(key=lambda x: x[0])
+    # Zero-upload mode: download episode MP4s directly on GitHub's gigabit network if not bundled
+    if not ep_files and meta.get("episode_urls"):
+        import urllib.request
+        from concurrent.futures import ThreadPoolExecutor
+
+        dl_dir = work_dir / "dl_clips"
+        dl_dir.mkdir(parents=True, exist_ok=True)
+        ep_items = list(meta["episode_urls"])
+        log(f"[zero-upload] Downloading {len(ep_items)} episode clips directly from CDN in parallel...")
+
+        def _fetch_ep(item):
+            ep_num = int(item["ep"])
+            ep_url = str(item["url"])
+            dest = dl_dir / f"ep{ep_num:03d}_raw.mp4"
+            last_err = None
+            for attempt in range(1, 5):
+                try:
+                    req = urllib.request.Request(
+                        ep_url,
+                        headers={"User-Agent": "Mozilla/5.0 Chrome/131.0", "Referer": "https://trimz.tv/"},
+                    )
+                    with urllib.request.urlopen(req, timeout=120) as resp:
+                        data = resp.read()
+                    if len(data) < 50_000:
+                        raise ValueError(f"ep{ep_num} too small ({len(data)} B)")
+                    dest.write_bytes(data)
+                    return (ep_num, dest)
+                except Exception as exc:
+                    last_err = exc
+                    time.sleep(2 * attempt)
+            raise RuntimeError(f"CDN download failed for ep{ep_num}: {last_err}")
+
+        t_dl = time.time()
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            ep_files = sorted(pool.map(_fetch_ep, ep_items), key=lambda x: x[0])
+        total_mb = sum(p.stat().st_size for _, p in ep_files) / (1024 * 1024)
+        log(f"[zero-upload] Downloaded {len(ep_files)} clips ({total_mb:.1f} MB) in {time.time() - t_dl:.1f}s")
+
     ep_paths = [p for _, p in ep_files]
     log(f"[input] {len(ep_paths)} episode clips found | BGM={bgm_file}")
     assert len(ep_paths) > 0, "No episode MP4s found in job_dir"
