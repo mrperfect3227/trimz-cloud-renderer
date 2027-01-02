@@ -300,9 +300,16 @@ def run_worker(job_dir: Path, work_dir: Path, out_dir: Path) -> None:
 
     ass_file = work_dir / "subtitles_solo_style.ass"
     t_w0 = time.time()
+    # Decode audio via ffmpeg -> 16 kHz mono float32 numpy array (bypasses PyAV metadata_errors mismatch completely)
+    pcm_raw = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(voc_proc), "-f", "f32le", "-acodec", "pcm_f32le", "-ac", "1", "-ar", "16000", "-"],
+        capture_output=True, check=True,
+    ).stdout
+    audio_np = np.frombuffer(pcm_raw, dtype=np.float32)
+
     wmodel = WhisperModel("small.en", device="cpu", compute_type="int8", cpu_threads=4)
     segments_gen, _ = wmodel.transcribe(
-        str(voc_proc),
+        audio_np,
         language="en",
         word_timestamps=True,
         condition_on_previous_text=False,
